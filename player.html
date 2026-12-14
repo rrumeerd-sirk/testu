@@ -133,7 +133,7 @@ document.getElementById('joinBtn').onclick = async () => {
   const playerRef = push(ref(db, 'games/' + gameId + '/players'));
   playerId = playerRef.key;
   await set(playerRef, { id: playerId, name: playerName, score: 0 });
-  await update(ref(db, 'games/' + gameId + '/scores/' + playerId), 0);
+  await set(ref(db, 'games/' + gameId + '/scores/' + playerId), 0);
   
   showScreen('waitScreen');
   listenGame();
@@ -180,6 +180,7 @@ async function selectAnswer(idx) {
   
   const isCorrect = idx === currentQ.answer;
   const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
+  // Fix: use set for the whole object or update with proper path
   await update(playerRef, { answered: true, answer: idx });
   
   if (isCorrect) {
@@ -191,8 +192,6 @@ async function selectAnswer(idx) {
 }
 
 function showAnswer(game) {
-  const isCorrect = currentQ.answer === currentQ.answer; // we check our submitted answer
-  // Find our answer
   const players = game.players || {};
   const myPlayer = players[playerId];
   const myAnswer = myPlayer?.answer;

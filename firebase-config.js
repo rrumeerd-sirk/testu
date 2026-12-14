@@ -1,13 +1,12 @@
-// 🔧 VERVANG DEZE CONFIG MET JOUW FIREBASE PROJECT CONFIG
-// Ga naar https://console.firebase.google.com → Project settings → General → Web app
+// 🔧 FIREBASE CONFIG - PubQuiz Nederland
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "YOUR_PROJECT",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyB0Y5IpMFpd1CugEUDqX75TjeWox7WEiC4",
+  authDomain: "dece25-54026.firebaseapp.com",
+  databaseURL: "https://dece25-54026-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "dece25-54026",
+  storageBucket: "dece25-54026.firebasestorage.app",
+  messagingSenderId: "326768218200",
+  appId: "1:326768218200:web:e5732dc3cda2b2e8923a2d"
 };
 
 // Categories & questions (shared)
