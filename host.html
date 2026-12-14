@@ -41,6 +41,20 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 .status.connected{border-color:#238636;color:#3fb950}
 .status.disconnected{border-color:#da3633;color:#f85149}
 .waiting-info{text-align:center;color:#8b949e;margin-top:10px;font-size:.9rem}
+
+/* Top 3 podium */
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:20px;margin:20px 0;padding:20px}
+.podium-place{display:flex;flex-direction:column;align-items:center;flex:1;max-width:200px}
+.podium-place .medal{font-size:5rem;margin-bottom:10px}
+.podium-place .name{font-size:1.3rem;font-weight:600;text-align:center;margin-bottom:4px}
+.podium-place .score{font-size:1.5rem;font-weight:700;color:#58a6ff}
+.podium-place.third{transform:scale(.8);margin-top:40px}
+.podium-place.first{transform:scale(1.1);margin-top:-20px}
+.podium-place.second{transform:scale(.9);margin-top:20px}
+.others-title{text-align:center;color:#8b949e;margin:20px 0 10px;font-size:1.1rem}
+.others-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.other-item{background:#21262d;padding:10px 16px;border-radius:8px;font-size:.95rem}
+.other-item .rank{color:#8b949e;margin-right:8px}
 </style>
 </head>
 <body>
@@ -70,9 +84,10 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 <button class="btn btn-primary" id="nextBtn" style="margin-top:20px;width:100%">Volgende vraag</button>
 </div>
 <div id="finishedView" class="answer-view hidden">
-<h2>🏆 Spel Afgelopen!</h2>
-<div id="winner" style="font-size:1.5rem;margin:16px 0"></div>
-<table class="scores-table"><thead><tr><th>#</th><th>Speler</th><th>Score</th></tr></thead><tbody id="finalScoreBody"></tbody></table>
+<h2 style="text-align:center">🏆 Spel Afgelopen!</h2>
+<div class="podium" id="podium"></div>
+<div class="others-title">Overige spelers</div>
+<div class="others-list" id="othersList"></div>
 </div>
 </div>
 
@@ -120,7 +135,6 @@ async function createGame() {
   const id = Math.random().toString(36).substring(2, 8).toUpperCase();
   gameId = id;
   
-  // SHUFFLE ONCE AND STORE IN FIREBASE - both host & players read this
   const shuffledQuestions = shuffleArray(QUESTIONS.nederland);
   
   const gameRef = ref(db, 'games/' + id);
@@ -129,7 +143,7 @@ async function createGame() {
     host: true,
     category: 'nederland',
     questionIndex: 0,
-    questions: shuffledQuestions,  // ← STORED IN FIREBASE
+    questions: shuffledQuestions,
     players: {},
     scores: {},
     createdAt: Date.now()
@@ -182,7 +196,6 @@ function showQuestion(game) {
   document.getElementById('questionView').classList.add('active');
   document.getElementById('answerView').classList.remove('active');
   
-  // READ FROM FIREBASE (same as players)
   const q = game.questions[game.questionIndex];
   document.getElementById('qCategory').textContent = 'Nederland';
   document.getElementById('qNumber').textContent = `Vraag ${game.questionIndex + 1}/${game.questions.length}`;
@@ -237,8 +250,23 @@ function showFinished(game) {
   const players = game.players || {};
   const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
     .sort((a, b) => b.score - a.score);
-  document.getElementById('winner').textContent = `🥇 Winnaar: ${list[0]?.name || '-'}`;
-  document.getElementById('finalScoreBody').innerHTML = list.map((s, i) => `<tr${i === 0 ? ' class="winner"' : ''}><td>${i + 1}</td><td>${s.name}</td><td>${s.score}</td></tr>`).join('');
+  
+  // Top 3 podium
+  const medals = ['🥇', '🥈', '🥉'];
+  const podiumPlaces = ['second', 'first', 'third'];
+  document.getElementById('podium').innerHTML = list.slice(0, 3).map((p, i) => `
+    <div class="podium-place ${podiumPlaces[i]}">
+      <div class="medal">${medals[i]}</div>
+      <div class="name">${p.name}</div>
+      <div class="score">${p.score} pts</div>
+    </div>
+  `).join('');
+  
+  // Rest
+  document.getElementById('othersList').innerHTML = list.slice(3).map((p, i) => `
+    <div class="other-item"><span class="rank">${i + 4}.</span>${p.name} — ${p.score} pts</div>
+  `).join('');
+  
   stopAudio(audioGame);
   stopAudio(audioLobby);
   playAudio(audioEnd);
