@@ -11,8 +11,7 @@ body{background:#0d1117;color:#e6edf3;min-height:100vh;padding:20px}
 .container{max-width:1200px;margin:0 auto}
 h1{font-size:2rem;margin-bottom:10px;text-align:center}
 .code{font-size:3rem;font-weight:700;letter-spacing:0.5em;text-align:center;background:#161b22;padding:20px;border-radius:12px;margin-bottom:20px;border:2px solid #30363d}
-.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
-.cat-btn{padding:16px;background:#21262d;border:2px solid #30363d;border-radius:8px;color:#e6edf3;font-size:1.1rem;cursor:pointer;transition:all .2s}
+.cat-btn{padding:16px;background:#21262d;border:2px solid #30363d;border-radius:8px;color:#e6edf3;font-size:1.1rem;cursor:pointer;transition:all .2s;width:100%;text-align:left}
 .cat-btn:hover,.cat-btn.selected{border-color:#58a6ff;background:#1f6feb}
 .cat-btn:disabled{opacity:.5;cursor:not-allowed}
 .btn{padding:14px 28px;font-size:1.1rem;border:none;border-radius:8px;cursor:pointer;font-weight:600;transition:.2s}
@@ -50,7 +49,7 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 <div class="status disconnected" id="status">🔴 Verbinden met Firebase...</div>
 <div id="lobby" class="lobby hidden">
 <div class="code" id="gameCode">-</div>
-<div class="categories" id="categories"></div>
+<button class="cat-btn selected" disabled>🇳🇱 Nederland (25 vragen)</button>
 <button class="btn btn-primary" id="startBtn" disabled>Start Spel</button>
 <div class="players">
 <h3>Spelers (<span id="playerCount">0</span>)</h3>
@@ -76,6 +75,12 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 <table class="scores-table"><thead><tr><th>#</th><th>Speler</th><th>Score</th></tr></thead><tbody id="finalScoreBody"></tbody></table>
 </div>
 </div>
+
+<!-- Audio elements -->
+<audio id="audioLobby" src="lobby.mp3" loop preload="auto"></audio>
+<audio id="audioGame" src="game.mp3" loop preload="auto"></audio>
+<audio id="audioEnd" src="end.mp3" preload="auto"></audio>
+
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, set, push, onValue, off, update, remove, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
@@ -90,20 +95,42 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
 let gameId = null, selectedCategory = null, unsubscribers = [];
+let shuffledQuestions = [];
+
+const audioLobby = document.getElementById('audioLobby');
+const audioGame = document.getElementById('audioGame');
+const audioEnd = document.getElementById('audioEnd');
+
+function playAudio(audio) {
+  audio.currentTime = 0;
+  audio.play().catch(e => console.log('Audio play blocked:', e));
+}
+function stopAudio(audio) { audio.pause(); audio.currentTime = 0; }
 
 function setStatus(msg, connected) {
   document.getElementById('status').textContent = msg;
   document.getElementById('status').className = 'status ' + (connected ? 'connected' : 'disconnected');
 }
 
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 async function createGame() {
   const id = Math.random().toString(36).substring(2, 8).toUpperCase();
   gameId = id;
+  shuffledQuestions = shuffleArray(QUESTIONS.nederland);
+  
   const gameRef = ref(db, 'games/' + id);
   await set(gameRef, {
     state: 'lobby',
     host: true,
-    category: null,
+    category: 'nederland',
     questionIndex: 0,
     players: {},
     scores: {},
@@ -113,12 +140,9 @@ async function createGame() {
   document.getElementById('lobby').classList.remove('hidden');
   listenGame(id);
   setStatus('🟢 Verbonden - Spelcode: ' + id, true);
-  CATEGORIES.forEach(c => {
-    const b = document.createElement('button');
-    b.className = 'cat-btn'; b.textContent = `${c.icon} ${c.name}`;
-    b.dataset.id = c.id; b.onclick = () => selectCategory(c.id);
-    document.getElementById('categories').appendChild(b);
-  });
+  
+  // Play lobby music
+  playAudio(audioLobby);
 }
 
 function listenGame(id) {
@@ -136,7 +160,7 @@ function handleGameUpdate(game) {
     updateLobby(game);
   } else if (game.state === 'question') {
     showQuestion(game);
-    checkAllAnswered(game); // Auto-detect
+    checkAllAnswered(game);
   } else if (game.state === 'answer') {
     showAnswer(game);
   } else if (game.state === 'finished') {
@@ -161,13 +185,18 @@ function showQuestion(game) {
   document.getElementById('lobby').classList.add('hidden');
   document.getElementById('questionView').classList.add('active');
   document.getElementById('answerView').classList.remove('active');
-  const q = QUESTIONS[game.category][game.questionIndex];
-  document.getElementById('qCategory').textContent = game.category;
-  document.getElementById('qNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS[game.category].length}`;
+  
+  const q = shuffledQuestions[game.questionIndex];
+  document.getElementById('qCategory').textContent = 'Nederland';
+  document.getElementById('qNumber').textContent = `Vraag ${game.questionIndex + 1}/${shuffledQuestions.length}`;
   document.getElementById('qText').textContent = q.q;
-  document.getElementById('progressBar').style.width = `${((game.questionIndex + 1) / QUESTIONS[game.category].length) * 100}%`;
+  document.getElementById('progressBar').style.width = `${((game.questionIndex + 1) / shuffledQuestions.length) * 100}%`;
   document.getElementById('options').innerHTML = q.options.map((o, i) => `<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
   updateAnswerStatus(game);
+  
+  // Switch music: lobby -> game
+  stopAudio(audioLobby);
+  playAudio(audioGame);
 }
 
 function updateAnswerStatus(game) {
@@ -183,7 +212,6 @@ function checkAllAnswered(game) {
   const answered = Object.values(players).filter(p => p.answered).length;
   
   if (total > 0 && answered >= total) {
-    // All answered! Switch to answer state
     const gameRef = ref(db, 'games/' + gameId);
     update(gameRef, { state: 'answer' });
   } else {
@@ -194,7 +222,7 @@ function checkAllAnswered(game) {
 function showAnswer(game) {
   document.getElementById('questionView').classList.remove('active');
   document.getElementById('answerView').classList.add('active');
-  const q = QUESTIONS[game.category][game.questionIndex];
+  const q = shuffledQuestions[game.questionIndex];
   document.getElementById('correctAnswer').textContent = q.options[q.answer];
   document.querySelectorAll('#options .opt-btn').forEach((b, i) => {
     b.classList.add(i === q.answer ? 'correct' : 'incorrect');
@@ -216,18 +244,17 @@ function showFinished(game) {
     .sort((a, b) => b.score - a.score);
   document.getElementById('winner').textContent = `🥇 Winnaar: ${list[0]?.name || '-'}`;
   document.getElementById('finalScoreBody').innerHTML = list.map((s, i) => `<tr${i === 0 ? ' class="winner"' : ''}><td>${i + 1}</td><td>${s.name}</td><td>${s.score}</td></tr>`).join('');
-}
-
-function selectCategory(id) {
-  document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('selected', b.dataset.id === id));
-  selectedCategory = id; document.getElementById('startBtn').disabled = false;
+  
+  // Switch music: game -> end
+  stopAudio(audioGame);
+  stopAudio(audioLobby);
+  playAudio(audioEnd);
 }
 
 document.getElementById('startBtn').onclick = async () => {
-  if (!selectedCategory) return;
   await update(ref(db, 'games/' + gameId), {
     state: 'question',
-    category: selectedCategory,
+    category: 'nederland',
     questionIndex: 0
   });
   // reset answered
@@ -249,7 +276,7 @@ document.getElementById('nextBtn').onclick = async () => {
   const game = snap.val();
   if (!game) return;
   const nextIndex = game.questionIndex + 1;
-  if (nextIndex >= QUESTIONS[game.category].length) {
+  if (nextIndex >= shuffledQuestions.length) {
     await update(gameRef, { state: 'finished' });
     return;
   }
@@ -268,7 +295,13 @@ document.getElementById('nextBtn').onclick = async () => {
   }
 };
 
-window.addEventListener('beforeunload', () => unsubscribers.forEach(u => u()));
+window.addEventListener('beforeunload', () => {
+  unsubscribers.forEach(u => u());
+  stopAudio(audioLobby);
+  stopAudio(audioGame);
+  stopAudio(audioEnd);
+});
+
 createGame();
 </script>
 </body>

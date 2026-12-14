@@ -22,20 +22,22 @@ h1{font-size:2.5rem;margin-bottom:10px}
 <body>
 <div class="container">
 <h1>🎮 PubQuiz Nederland</h1>
-<p class="subtitle">5 categorieën × 5 vragen • Kahoot-stijl • Live scores</p>
+<p class="subtitle">1 categorie: 25 willekeurige vragen • Kahoot-stijl • Live scores • Muziek</p>
 <div class="warning">
-⚠️ <strong>Firebase configureren:</strong> Bewerk <code>firebase-config.js</code> met jouw Firebase project config voordat je deployed.
+⚠️ <strong>Firebase configureren:</strong> Bewerk <code>firebase-config.js</code> met jouw Firebase project config voordat je deployed.<br>
+🎵 Plaats <code>lobby.mp3</code>, <code>game.mp3</code>, <code>end.mp3</code> in de root folder.
 </div>
 <a href="host.html" class="btn btn-host">🖥️ Host scherm (beamer/TV)</a>
 <a href="player.html" class="btn btn-player">📱 Spelen op telefoon</a>
 <div class="info">
 <strong>Hoe het werkt:</strong><br>
-1. Open <em>Host scherm</em> op de grote scherm/beamer<br>
+1. Open <em>Host scherm</em> op de grote scherm/beamer → speelt lobby.mp3<br>
 2. Deel de 6-letterige code met spelers<br>
 3. Spelers open <em>Spelen op telefoon</em> en voeren code + naam in<br>
-4. Host kiest categorie en start het spel<br>
-5. Vragen zichtbaar op hooftscherm, antwoorden op telefoon<br>
-6. Live scores na elke vraag
+4. Host klikt <strong>Start Spel</strong> → speelt game.mp3<br>
+5. 25 willekeurige vragen over Nederland, antwoorden op telefoon<br>
+6. Live scores na elke vraag<br>
+7. Einde → speelt end.mp3
 </div>
 </div>
 </body>

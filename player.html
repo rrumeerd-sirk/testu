@@ -79,6 +79,9 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 <div class="rank" id="finalRank"></div>
 </div>
 <div class="debug" id="debug"></div>
+<audio id="audioLobby" src="lobby.mp3" loop preload="auto"></audio>
+<audio id="audioGame" src="game.mp3" loop preload="auto"></audio>
+<audio id="audioEnd" src="end.mp3" preload="auto"></audio>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, set, push, onValue, off, update, remove, get, child } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
@@ -101,6 +104,16 @@ const db = getDatabase(app);
 log('Firebase initialized');
 
 let gameId = null, playerId = null, playerName = null, unsub = null, currentQ = null, answered = false;
+
+const audioLobby = document.getElementById('audioLobby');
+const audioGame = document.getElementById('audioGame');
+const audioEnd = document.getElementById('audioEnd');
+
+function playAudio(audio) {
+  audio.currentTime = 0;
+  audio.play().catch(e => log('Audio play blocked: ' + e.message));
+}
+function stopAudio(audio) { audio.pause(); audio.currentTime = 0; }
 
 for(let i=0;i<6;i++){
   const inp=document.createElement('input');
@@ -159,18 +172,21 @@ function handleGameUpdate(game) {
   if (game.state === 'lobby') {
     setStatus('🟢 Verbonden - Wachten op host', true);
     showScreen('waitScreen');
+    stopAudio(audioGame); stopAudio(audioEnd); playAudio(audioLobby);
   } else if (game.state === 'question') {
     setStatus('🟢 Verbonden - Vraag ' + (game.questionIndex + 1), true);
     showQuestion(game);
+    stopAudio(audioLobby); playAudio(audioGame);
   } else if (game.state === 'answer') {
     showAnswer(game);
   } else if (game.state === 'finished') {
     showFinished(game);
+    stopAudio(audioGame); stopAudio(audioLobby); playAudio(audioEnd);
   }
 }
 
 function showQuestion(game) {
-  currentQ = QUESTIONS[game.category][game.questionIndex];
+  currentQ = QUESTIONS.nederland[game.questionIndex];
   answered = false;
   log('Show question: ' + currentQ.q.substring(0,30) + '...');
   
@@ -188,14 +204,13 @@ function showQuestion(game) {
   
   container.removeEventListener('click', container._clickHandler);
   container.removeEventListener('touchend', container._touchHandler);
-  
   container._clickHandler = handler;
   container._touchHandler = handler;
   container.addEventListener('click', container._clickHandler);
   container.addEventListener('touchend', container._touchHandler, { passive: false });
   
-  document.getElementById('pqCategory').textContent = game.category;
-  document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS[game.category].length}`;
+  document.getElementById('pqCategory').textContent = 'Nederland';
+  document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS.nederland.length}`;
   document.getElementById('pqText').textContent = currentQ.q;
   showScreen('questionScreen');
 }
@@ -216,7 +231,6 @@ async function selectAnswer(idx) {
     log('Updating player...');
     await update(playerRef, { answered: true, answer: idx });
     log('Player updated');
-    
     if (isCorrect) {
       const scoreRef = ref(db, 'games/' + gameId + '/scores/' + playerId);
       const snap = await get(scoreRef);
@@ -227,7 +241,7 @@ async function selectAnswer(idx) {
     log('selectAnswer complete');
   } catch (err) {
     log('ERROR: ' + err.message);
-    answered = false; // Allow retry
+    answered = false;
     btns.forEach(b=>{b.style.pointerEvents='auto';b.classList.remove('selected');});
   }
 }
@@ -242,11 +256,9 @@ function showAnswer(game) {
   document.getElementById('answerResult').textContent = correct ? '✅ Goed!' : '❌ Fout';
   document.getElementById('answerResult').className = 'answer-result ' + (correct?'correct':'incorrect');
   document.getElementById('answerInfo').textContent = `Juist antwoord: ${currentQ.options[currentQ.answer]}`;
-  
   const scores = game.scores || {};
   const myScore = scores[playerId] || 0;
   document.getElementById('scoreDisplay').textContent = `Score: ${myScore}`;
-  
   document.querySelectorAll('#pOptions .opt-btn').forEach((b,i)=>{b.classList.add(i===currentQ.answer?'correct':'incorrect');});
   showScreen('answerScreen');
 }
@@ -259,7 +271,6 @@ function showFinished(game) {
     .sort((a, b) => b.score - a.score);
   const myScore = scores[playerId] || 0;
   const rank = list.findIndex(s => s.name === playerName) + 1;
-  
   document.getElementById('finalScore').textContent = myScore;
   document.getElementById('finalRank').textContent = `Plaats ${rank} van ${list.length}`;
   document.getElementById('finalRank').className = 'rank ' + (rank===1?'first':'');
@@ -268,7 +279,10 @@ function showFinished(game) {
   showScreen('finalScreen');
 }
 
-window.addEventListener('beforeunload', () => { if(unsub) unsub(); });
+window.addEventListener('beforeunload', () => { 
+  if(unsub) unsub(); 
+  stopAudio(audioLobby); stopAudio(audioGame); stopAudio(audioEnd);
+});
 </script>
 </body>
 </html>
