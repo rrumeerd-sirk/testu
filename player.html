@@ -7,17 +7,17 @@
 <script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
-body{background:#0d1117;color:#e6edf3;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+body{background:#0d1117;color:#e6edf3;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;touch-action:manipulation}
 .screen{display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;padding-bottom:env(safe-area-inset-bottom,16px);flex:1;min-height:100dvh}
 .screen.active{display:flex}
 h1{font-size:1.6rem;margin-bottom:6px;text-align:center}
 h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 .code-input{display:flex;gap:8px;margin-bottom:16px}
-.code-input input{width:52px;height:64px;font-size:1.8rem;text-align:center;background:#161b22;border:2px solid #30363d;border-radius:10px;color:#e6edf3;outline:none}
+.code-input input{width:52px;height:64px;font-size:1.8rem;text-align:center;background:#161b22;border:2px solid #30363d;border-radius:10px;color:#e6edf3;outline:none;touch-action:manipulation}
 .code-input input:focus{border-color:#58a6ff}
 .name-input{width:100%;max-width:320px;padding:14px;font-size:1.1rem;background:#161b22;border:2px solid #30363d;border-radius:10px;color:#e6edf3;outline:none;margin-bottom:16px}
 .name-input:focus{border-color:#58a6ff}
-.btn{width:100%;max-width:320px;padding:16px;font-size:1.1rem;border:none;border-radius:10px;cursor:pointer;font-weight:600;background:#238636;color:#fff}
+.btn{width:100%;max-width:320px;padding:16px;font-size:1.1rem;border:none;border-radius:10px;cursor:pointer;font-weight:600;background:#238636;color:#fff;touch-action:manipulation}
 .btn:disabled{background:#30363d;color:#8b949e;cursor:not-allowed}
 .waiting{text-align:center;color:#8b949e}
 .spinner{width:36px;height:36px;border:3px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;margin:16px auto}
@@ -26,7 +26,7 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 .q-header{display:flex;justify-content:space-between;margin-bottom:12px;color:#8b949e;font-size:.9rem}
 .q-text{font-size:1.25rem;font-weight:600;margin-bottom:16px;line-height:1.35;flex-shrink:0}
 .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
-.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#21262d;border:2px solid #30363d;border-radius:14px;color:#e6edf3;cursor:pointer;transition:.15s;min-height:72px;padding:12px;text-align:center;line-height:1.3}
+.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#21262d;border:2px solid #30363d;border-radius:14px;color:#e6edf3;cursor:pointer;transition:.15s;min-height:80px;padding:16px;text-align:center;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .opt-btn:active{transform:scale(.97)}
 .opt-btn.selected{background:#1f6feb;border-color:#58a6ff}
 .opt-btn.correct{background:#238636;border-color:#2ea043}
@@ -157,18 +157,30 @@ function handleGameUpdate(game) {
 function showQuestion(game) {
   currentQ = QUESTIONS[game.category][game.questionIndex];
   answered = false;
-  document.querySelectorAll('#pOptions .opt-btn').forEach(b=>{b.classList.remove('selected','correct','incorrect');b.style.pointerEvents='auto';});
+  
+  const container = document.getElementById('pOptions');
+  container.innerHTML = currentQ.options.map((o,i)=>`<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
+  
+  // Event delegation - single listener on container
+  container.onclick = (e) => {
+    const btn = e.target.closest('.opt-btn');
+    if (btn && !answered) {
+      selectAnswer(parseInt(btn.dataset.idx));
+    }
+  };
+  
   document.getElementById('pqCategory').textContent = game.category;
   document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS[game.category].length}`;
   document.getElementById('pqText').textContent = currentQ.q;
-  document.getElementById('pOptions').innerHTML = currentQ.options.map((o,i)=>`<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
-  document.querySelectorAll('#pOptions .opt-btn').forEach(b=>b.onclick=()=>selectAnswer(parseInt(b.dataset.idx)));
   showScreen('questionScreen');
 }
 
 async function selectAnswer(idx) {
-  if(answered) return; answered = true;
-  document.querySelectorAll('#pOptions .opt-btn').forEach((b,i)=>{b.classList.toggle('selected',i===idx);b.style.pointerEvents='none';});
+  if(answered) return; 
+  answered = true;
+  
+  const btns = document.querySelectorAll('#pOptions .opt-btn');
+  btns.forEach((b,i)=>{b.classList.toggle('selected',i===idx);b.style.pointerEvents='none';});
   
   const isCorrect = idx === currentQ.answer;
   const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
