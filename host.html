@@ -42,8 +42,9 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 .status.disconnected{border-color:#da3633;color:#f85149}
 .waiting-info{text-align:center;color:#8b949e;margin-top:10px;font-size:.9rem}
 
-/* Top 3 podium */
-.podium{display:flex;justify-content:center;align-items:flex-end;gap:20px;margin:20px 0;padding:20px}
+/* Podium - hidden until finished */
+.podium{display:none;justify-content:center;align-items:flex-end;gap:20px;margin:20px 0;padding:20px}
+.podium.visible{display:flex}
 .podium-place{display:flex;flex-direction:column;align-items:center;flex:1;max-width:200px}
 .podium-place .medal{font-size:5rem;margin-bottom:10px}
 .podium-place .name{font-size:1.3rem;font-weight:600;text-align:center;margin-bottom:4px}
@@ -189,12 +190,15 @@ function updateLobby(game) {
   document.getElementById('questionView').classList.remove('active');
   document.getElementById('answerView').classList.remove('active');
   document.getElementById('finishedView').classList.add('hidden');
+  // Hide podium
+  document.getElementById('podium').classList.remove('visible');
 }
 
 function showQuestion(game) {
   document.getElementById('lobby').classList.add('hidden');
   document.getElementById('questionView').classList.add('active');
   document.getElementById('answerView').classList.remove('active');
+  document.getElementById('podium').classList.remove('visible');
   
   const q = game.questions[game.questionIndex];
   document.getElementById('qCategory').textContent = 'Nederland';
@@ -230,6 +234,7 @@ function checkAllAnswered(game) {
 function showAnswer(game) {
   document.getElementById('questionView').classList.remove('active');
   document.getElementById('answerView').classList.add('active');
+  document.getElementById('podium').classList.remove('visible');
   const q = game.questions[game.questionIndex];
   document.getElementById('correctAnswer').textContent = q.options[q.answer];
   document.querySelectorAll('#options .opt-btn').forEach((b, i) => {
@@ -251,7 +256,7 @@ function showFinished(game) {
   const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
     .sort((a, b) => b.score - a.score);
   
-  // Top 3 podium
+  // Show podium NOW
   const medals = ['🥇', '🥈', '🥉'];
   const podiumPlaces = ['second', 'first', 'third'];
   document.getElementById('podium').innerHTML = list.slice(0, 3).map((p, i) => `
@@ -261,6 +266,7 @@ function showFinished(game) {
       <div class="score">${p.score} pts</div>
     </div>
   `).join('');
+  document.getElementById('podium').classList.add('visible');
   
   // Rest
   document.getElementById('othersList').innerHTML = list.slice(3).map((p, i) => `
