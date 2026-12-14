@@ -26,16 +26,16 @@ h2{font-size:1.4rem;margin-bottom:28px;color:#8b949e;font-weight:400}
 .question-screen{padding:0;max-width:100%;width:100%;flex:1;display:flex;flex-direction:column}
 .q-header{display:flex;justify-content:space-between;padding:16px 20px;color:#8b949e;font-size:1rem;background:#161b22;border-bottom:1px solid #30363d}
 .q-text{display:none}
-.options{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;min-height:0;padding:16px}
-.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.6rem;background:#1a1f2e;border:2px solid #30363d;color:#e6edf3;cursor:pointer;transition:.15s;min-height:0;padding:32px;text-align:center;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.options{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:0;flex:1;min-height:0;padding:0}  /* EDGE TO EDGE */
+.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.6rem;background:#1a1f2e;border:0 solid #30363d;color:#e6edf3;cursor:pointer;transition:.15s;min-height:0;padding:32px;text-align:center;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 .opt-btn:active{transform:scale(.98);background:#238636}
-.opt-btn.selected{background:#1f6feb;border-color:#58a6ff}
-.opt-btn.correct{background:#238636;border-color:#2ea043}
-.opt-btn.incorrect{background:#da3633;border-color:#f85149}
-.opt-btn:nth-child(1){border-radius:28px 28px 0 0}
-.opt-btn:nth-child(2){border-radius:28px 28px 0 0}
-.opt-btn:nth-child(3){border-radius:0 0 28px 28px}
-.opt-btn:nth-child(4){border-radius:0 0 28px 28px}
+.opt-btn.selected{background:#1f6feb}
+.opt-btn.correct{background:#238636}
+.opt-btn.incorrect{background:#da3633}
+.opt-btn:nth-child(1){border-right:2px solid #30363d;border-bottom:2px solid #30363d}
+.opt-btn:nth-child(2){border-left:2px solid #30363d;border-bottom:2px solid #30363d}
+.opt-btn:nth-child(3){border-right:2px solid #30363d;border-top:2px solid #30363d}
+.opt-btn:nth-child(4){border-left:2px solid #30363d;border-top:2px solid #30363d}
 .answer-screen{padding:40px 24px;text-align:center;max-width:100%;width:100%;flex:1;display:flex;flex-direction:column;justify-content:center}
 .answer-result{font-size:4rem;margin-bottom:16px}
 .answer-result.correct{color:#3fb950}
