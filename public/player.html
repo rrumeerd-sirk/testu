@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0,user-scalable=no">
+<title>PubQuiz Speler</title>
+<script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;flex-direction:column}
+.screen{display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;flex:1}
+.screen.active{display:flex}
+h1{font-size:1.8rem;margin-bottom:8px;text-align:center}
+h2{font-size:1.3rem;margin-bottom:20px;color:#8b949e;font-weight:400}
+.code-input{display:flex;gap:10px;margin-bottom:20px}
+.code-input input{width:60px;height:70px;font-size:2rem;text-align:center;background:#161b22;border:2px solid #30363d;border-radius:8px;color:#e6edf3;outline:none}
+.code-input input:focus{border-color:#58a6ff}
+.name-input{width:100%;max-width:300px;padding:16px;font-size:1.1rem;background:#161b22;border:2px solid #30363d;border-radius:8px;color:#e6edf3;outline:none;margin-bottom:20px}
+.name-input:focus{border-color:#58a6ff}
+.btn{width:100%;max-width:300px;padding:16px;font-size:1.1rem;border:none;border-radius:8px;cursor:pointer;font-weight:600;background:#238636;color:#fff}
+.btn:disabled{background:#30363d;color:#8b949e;cursor:not-allowed}
+.waiting{text-align:center;color:#8b949e}
+.spinner{width:40px;height:40px;border:4px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;margin:20px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.question-screen{padding:20px;max-width:500px;width:100%}
+.q-header{display:flex;justify-content:space-between;margin-bottom:16px;color:#8b949e}
+.q-text{font-size:1.4rem;font-weight:600;margin-bottom:24px;line-height:1.3}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt-btn{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:1.2rem;background:#21262d;border:2px solid #30363d;border-radius:12px;color:#e6edf3;cursor:pointer;transition:.2s}
+.opt-btn:active{transform:scale(.98)}
+.opt-btn.selected{background:#1f6feb;border-color:#58a6ff}
+.opt-btn.correct{background:#238636;border-color:#2ea043}
+.opt-btn.incorrect{background:#da3633;border-color:#f85149}
+.answer-screen{padding:20px;text-align:center;max-width:500px;width:100%}
+.answer-result{font-size:3rem;margin:20px 0}
+.answer-result.correct{color:#3fb950}
+.answer-result.incorrect{color:#f85149}
+.answer-info{font-size:1.1rem;color:#8b949e;margin-bottom:10px}
+.score-display{font-size:2rem;font-weight:700;color:#58a6ff;margin:20px 0}
+.final-screen{padding:20px;text-align:center;max-width:500px;width:100%}
+.trophy{font-size:5rem;margin-bottom:10px}
+.final-score{font-size:2.5rem;font-weight:700;color:#58a6ff;margin:10px 0}
+.rank{font-size:1.5rem;color:#8b949e}
+.rank.first{color:#ffd500}
+.status{text-align:center;padding:10px;margin-bottom:20px;border-radius:8px;background:#161b22;border:1px solid #30363d;font-size:.9rem}
+.status.connected{border-color:#238636;color:#3fb950}
+.status.disconnected{border-color:#da3633;color:#f85149}
+</style>
+</head>
+<body>
+<div id="joinScreen" class="screen active">
+<h1>📱 PubQuiz</h1>
+<h2>Voer de spelcode in</h2>
+<div class="code-input" id="codeInput"></div>
+<input type="text" class="name-input" id="nameInput" placeholder="Jouw naam" maxlength="15">
+<button class="btn" id="joinBtn" disabled>Deelname</button>
+</div>
+<div id="waitScreen" class="screen">
+<div class="status disconnected" id="status">🔴 Verbinden met Firebase...</div>
+<h1>⏳ Wachten op host</h1>
+<div class="spinner"></div>
+<div class="waiting">Spel begint zo...</div>
+</div>
+<div id="questionScreen" class="screen question-screen">
+<div class="q-header"><span id="pqCategory"></span><span id="pqNumber"></span></div>
+<div class="q-text" id="pqText"></div>
+<div class="options" id="pOptions"></div>
+</div>
+<div id="answerScreen" class="screen answer-screen">
+<div class="answer-result" id="answerResult"></div>
+<div class="answer-info" id="answerInfo"></div>
+<div class="score-display" id="scoreDisplay">Score: 0</div>
+</div>
+<div id="finalScreen" class="screen final-screen">
+<div class="trophy" id="trophy">🏆</div>
+<h1 id="finalTitle">Spel afgelopen!</h1>
+<div class="final-score" id="finalScore">0</div>
+<div class="rank" id="finalRank"></div>
+</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getDatabase, ref, set, push, onValue, off, update, remove, get, child } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { firebaseConfig, CATEGORIES, QUESTIONS } from './firebase-config.js';
+
+if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+  document.getElementById('status').textContent = '⚠️ Configureer firebase-config.js met jouw Firebase config!';
+  document.getElementById('status').className = 'status disconnected';
+}
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+let gameId = null, playerId = null, playerName = null, unsub = null, currentQ = null, answered = false;
+
+for(let i=0;i<6;i++){
+  const inp=document.createElement('input');
+  inp.maxLength=1; inp.dataset.idx=i;
+  inp.addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase();if(e.target.value&&i<5)document.querySelector(`[data-idx="${i+1}"]`).focus();checkCode();});
+  inp.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!e.target.value&&i>0)document.querySelector(`[data-idx="${i-1}"]`).focus();});
+  document.getElementById('codeInput').appendChild(inp);
+}
+function checkCode(){const code=[...document.querySelectorAll('#codeInput input')].map(i=>i.value).join('');document.getElementById('joinBtn').disabled=code.length!==6||!document.getElementById('nameInput').value.trim();}
+document.getElementById('nameInput').addEventListener('input',checkCode);
+
+function setStatus(msg, connected) {
+  document.getElementById('status').textContent = msg;
+  document.getElementById('status').className = 'status ' + (connected ? 'connected' : 'disconnected');
+}
+
+function showScreen(id) { 
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); 
+  document.getElementById(id).classList.add('active'); 
+}
+
+document.getElementById('joinBtn').onclick = async () => {
+  gameId = [...document.querySelectorAll('#codeInput input')].map(i=>i.value).join('');
+  playerName = document.getElementById('nameInput').value.trim();
+  
+  // Check if game exists
+  const gameRef = ref(db, 'games/' + gameId);
+  const snap = await get(gameRef);
+  if (!snap.exists()) {
+    alert('Spel niet gevonden');
+    return;
+  }
+  const game = snap.val();
+  if (game.state !== 'lobby') {
+    alert('Spel is al gestart');
+    return;
+  }
+  
+  // Create player
+  const playerRef = push(ref(db, 'games/' + gameId + '/players'));
+  playerId = playerRef.key;
+  await set(playerRef, { id: playerId, name: playerName, score: 0 });
+  await update(ref(db, 'games/' + gameId + '/scores/' + playerId), 0);
+  
+  showScreen('waitScreen');
+  listenGame();
+};
+
+function listenGame() {
+  const gameRef = ref(db, 'games/' + gameId);
+  unsub = onValue(gameRef, snap => {
+    const game = snap.val();
+    if (!game) return;
+    handleGameUpdate(game);
+  });
+}
+
+function handleGameUpdate(game) {
+  if (game.state === 'lobby') {
+    setStatus('🟢 Verbonden - Wachten op host', true);
+    showScreen('waitScreen');
+  } else if (game.state === 'question') {
+    setStatus('🟢 Verbonden - Vraag ' + (game.questionIndex + 1), true);
+    showQuestion(game);
+  } else if (game.state === 'answer') {
+    showAnswer(game);
+  } else if (game.state === 'finished') {
+    showFinished(game);
+  }
+}
+
+function showQuestion(game) {
+  currentQ = QUESTIONS[game.category][game.questionIndex];
+  answered = false;
+  document.querySelectorAll('#pOptions .opt-btn').forEach(b=>{b.classList.remove('selected','correct','incorrect');b.style.pointerEvents='auto';});
+  document.getElementById('pqCategory').textContent = game.category;
+  document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS[game.category].length}`;
+  document.getElementById('pqText').textContent = currentQ.q;
+  document.getElementById('pOptions').innerHTML = currentQ.options.map((o,i)=>`<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
+  document.querySelectorAll('#pOptions .opt-btn').forEach(b=>b.onclick=()=>selectAnswer(parseInt(b.dataset.idx)));
+  showScreen('questionScreen');
+}
+
+async function selectAnswer(idx) {
+  if(answered) return; answered = true;
+  document.querySelectorAll('#pOptions .opt-btn').forEach((b,i)=>{b.classList.toggle('selected',i===idx);b.style.pointerEvents='none';});
+  
+  const isCorrect = idx === currentQ.answer;
+  const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
+  await update(playerRef, { answered: true, answer: idx });
+  
+  if (isCorrect) {
+    const scoreRef = ref(db, 'games/' + gameId + '/scores/' + playerId);
+    const snap = await get(scoreRef);
+    const newScore = (snap.val() || 0) + 100;
+    await set(scoreRef, newScore);
+  }
+}
+
+function showAnswer(game) {
+  const isCorrect = currentQ.answer === currentQ.answer; // we check our submitted answer
+  // Find our answer
+  const players = game.players || {};
+  const myPlayer = players[playerId];
+  const myAnswer = myPlayer?.answer;
+  const correct = myAnswer === currentQ.answer;
+  
+  document.getElementById('answerResult').textContent = correct ? '✅ Goed!' : '❌ Fout';
+  document.getElementById('answerResult').className = 'answer-result ' + (correct?'correct':'incorrect');
+  document.getElementById('answerInfo').textContent = `Juist antwoord: ${currentQ.options[currentQ.answer]}`;
+  
+  const scores = game.scores || {};
+  const myScore = scores[playerId] || 0;
+  document.getElementById('scoreDisplay').textContent = `Score: ${myScore}`;
+  
+  document.querySelectorAll('#pOptions .opt-btn').forEach((b,i)=>{b.classList.add(i===currentQ.answer?'correct':'incorrect');});
+  showScreen('answerScreen');
+}
+
+function showFinished(game) {
+  const scores = game.scores || {};
+  const players = game.players || {};
+  const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
+    .sort((a, b) => b.score - a.score);
+  const myScore = scores[playerId] || 0;
+  const rank = list.findIndex(s => s.name === playerName) + 1;
+  
+  document.getElementById('finalScore').textContent = myScore;
+  document.getElementById('finalRank').textContent = `Plaats ${rank} van ${list.length}`;
+  document.getElementById('finalRank').className = 'rank ' + (rank===1?'first':'');
+  document.getElementById('trophy').textContent = rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'🏆';
+  document.getElementById('finalTitle').textContent = rank===1?'🎉 GEWONNEN!':'Spel afgelopen!';
+  showScreen('finalScreen');
+}
+
+window.addEventListener('beforeunload', () => { if(unsub) unsub(); });
+</script>
+</body>
+</html>

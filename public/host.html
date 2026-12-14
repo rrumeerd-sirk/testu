@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PubQuiz Host</title>
+<script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#0d1117;color:#e6edf3;min-height:100vh;padding:20px}
+.container{max-width:1200px;margin:0 auto}
+h1{font-size:2rem;margin-bottom:10px;text-align:center}
+.code{font-size:3rem;font-weight:700;letter-spacing:0.5em;text-align:center;background:#161b22;padding:20px;border-radius:12px;margin-bottom:20px;border:2px solid #30363d}
+.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.cat-btn{padding:16px;background:#21262d;border:2px solid #30363d;border-radius:8px;color:#e6edf3;font-size:1.1rem;cursor:pointer;transition:all .2s}
+.cat-btn:hover,.cat-btn.selected{border-color:#58a6ff;background:#1f6feb}
+.cat-btn:disabled{opacity:.5;cursor:not-allowed}
+.btn{padding:14px 28px;font-size:1.1rem;border:none;border-radius:8px;cursor:pointer;font-weight:600;transition:.2s}
+.btn-primary{background:#238636;color:#fff;width:100%}
+.btn-primary:hover{background:#2ea043}
+.btn-primary:disabled{background:#30363d;color:#8b949e;cursor:not-allowed}
+.players{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:20px;margin-top:20px}
+.player-list{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.player-tag{background:#21262d;padding:8px 16px;border-radius:20px;font-size:.9rem}
+.question-view{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:20px;margin-top:20px;display:none}
+.question-view.active{display:block}
+.q-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.q-text{font-size:1.5rem;font-weight:600;margin-bottom:20px;line-height:1.4}
+.options{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.opt-btn{padding:16px;background:#21262d;border:2px solid #30363d;border-radius:8px;color:#e6edf3;font-size:1.1rem;cursor:pointer}
+.opt-btn.correct{background:#238636;border-color:#2ea043}
+.opt-btn.incorrect{background:#da3633;border-color:#f85149}
+.progress{height:8px;background:#21262d;border-radius:4px;overflow:hidden;margin-bottom:10px}
+.progress-bar{height:100%;background:#58a6ff;transition:width .3s}
+.answer-view{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:20px;margin-top:20px;display:none}
+.answer-view.active{display:block}
+.scores-table{width:100%;border-collapse:collapse;margin-top:16px}
+.scores-table th,.scores-table td{padding:12px;text-align:left;border-bottom:1px solid #30363d}
+.scores-table tr.winner{background:rgba(255,213,0,.15)}
+.hidden{display:none!important}
+.status{text-align:center;padding:10px;margin-bottom:10px;border-radius:8px;background:#161b22;border:1px solid #30363d}
+.status.connected{border-color:#238636;color:#3fb950}
+.status.disconnected{border-color:#da3633;color:#f85149}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎮 PubQuiz Host</h1>
+<div class="status disconnected" id="status">🔴 Verbinden met Firebase...</div>
+<div id="lobby" class="lobby hidden">
+<div class="code" id="gameCode">-</div>
+<div class="categories" id="categories"></div>
+<button class="btn btn-primary" id="startBtn" disabled>Start Spel</button>
+<div class="players">
+<h3>Spelers (<span id="playerCount">0</span>)</h3>
+<div class="player-list" id="playerList"></div>
+</div>
+</div>
+<div id="questionView" class="question-view">
+<div class="q-header"><span id="qCategory"></span><span id="qNumber"></span></div>
+<div class="progress"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+<div class="q-text" id="qText"></div>
+<div class="options" id="options"></div>
+<div style="margin-top:16px;text-align:center;color:#8b949e" id="answerStatus"></div>
+</div>
+<div id="answerView" class="answer-view">
+<h2>✅ Juist antwoord</h2>
+<div id="correctAnswer" style="font-size:1.3rem;margin:16px 0"></div>
+<table class="scores-table"><thead><tr><th>#</th><th>Speler</th><th>Score</th></tr></thead><tbody id="scoreBody"></tbody></table>
+<button class="btn btn-primary" id="nextBtn" style="margin-top:20px;width:100%">Volgende vraag</button>
+</div>
+<div id="finishedView" class="answer-view hidden">
+<h2>🏆 Spel Afgelopen!</h2>
+<div id="winner" style="font-size:1.5rem;margin:16px 0"></div>
+<table class="scores-table"><thead><tr><th>#</th><th>Speler</th><th>Score</th></tr></thead><tbody id="finalScoreBody"></tbody></table>
+</div>
+</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getDatabase, ref, set, push, onValue, off, update, remove, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { firebaseConfig, CATEGORIES, QUESTIONS } from './firebase-config.js';
+
+if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+  document.getElementById('status').textContent = '⚠️ Configureer firebase-config.js met jouw Firebase config!';
+  document.getElementById('status').className = 'status disconnected';
+}
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+let gameId = null, selectedCategory = null, unsubscribers = [];
+
+function setStatus(msg, connected) {
+  document.getElementById('status').textContent = msg;
+  document.getElementById('status').className = 'status ' + (connected ? 'connected' : 'disconnected');
+}
+
+async function createGame() {
+  const id = Math.random().toString(36).substring(2, 8).toUpperCase();
+  gameId = id;
+  const gameRef = ref(db, 'games/' + id);
+  await set(gameRef, {
+    state: 'lobby',
+    host: true,
+    category: null,
+    questionIndex: 0,
+    players: {},
+    scores: {},
+    createdAt: Date.now()
+  });
+  document.getElementById('gameCode').textContent = id;
+  document.getElementById('lobby').classList.remove('hidden');
+  listenGame(id);
+  setStatus('🟢 Verbonden - Spelcode: ' + id, true);
+  CATEGORIES.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'cat-btn'; b.textContent = `${c.icon} ${c.name}`;
+    b.dataset.id = c.id; b.onclick = () => selectCategory(c.id);
+    document.getElementById('categories').appendChild(b);
+  });
+}
+
+function listenGame(id) {
+  const gameRef = ref(db, 'games/' + id);
+  const unsub = onValue(gameRef, snap => {
+    const game = snap.val();
+    if (!game) return;
+    handleGameUpdate(game);
+  });
+  unsubscribers.push(() => off(gameRef, 'value', unsub));
+}
+
+function handleGameUpdate(game) {
+  if (game.state === 'lobby') {
+    updateLobby(game);
+  } else if (game.state === 'question') {
+    showQuestion(game);
+  } else if (game.state === 'answer') {
+    showAnswer(game);
+  } else if (game.state === 'finished') {
+    showFinished(game);
+  }
+}
+
+function updateLobby(game) {
+  const players = game.players || {};
+  const scores = game.scores || {};
+  const list = Object.values(players).map(p => ({ name: p.name, score: scores[p.id] || 0 }));
+  document.getElementById('playerCount').textContent = list.length;
+  document.getElementById('playerList').innerHTML = list.map(p => `<span class="player-tag">${p.name} (${p.score})</span>`).join('');
+  document.getElementById('startBtn').disabled = list.length === 0;
+  document.getElementById('lobby').classList.remove('hidden');
+  document.getElementById('questionView').classList.remove('active');
+  document.getElementById('answerView').classList.remove('active');
+  document.getElementById('finishedView').classList.add('hidden');
+}
+
+function showQuestion(game) {
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('questionView').classList.add('active');
+  document.getElementById('answerView').classList.remove('active');
+  const q = QUESTIONS[game.category][game.questionIndex];
+  document.getElementById('qCategory').textContent = game.category;
+  document.getElementById('qNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS[game.category].length}`;
+  document.getElementById('qText').textContent = q.q;
+  document.getElementById('progressBar').style.width = `${((game.questionIndex + 1) / QUESTIONS[game.category].length) * 100}%`;
+  document.getElementById('options').innerHTML = q.options.map((o, i) => `<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
+  document.getElementById('answerStatus').textContent = `Wachten op ${Object.keys(game.players || {}).length} spelers...`;
+}
+
+function showAnswer(game) {
+  document.getElementById('questionView').classList.remove('active');
+  document.getElementById('answerView').classList.add('active');
+  const q = QUESTIONS[game.category][game.questionIndex];
+  document.getElementById('correctAnswer').textContent = q.options[q.answer];
+  document.querySelectorAll('#options .opt-btn').forEach((b, i) => {
+    b.classList.add(i === q.answer ? 'correct' : 'incorrect');
+    b.style.pointerEvents = 'none';
+  });
+  const scores = game.scores || {};
+  const players = game.players || {};
+  const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
+    .sort((a, b) => b.score - a.score);
+  document.getElementById('scoreBody').innerHTML = list.map((s, i) => `<tr${i === 0 ? ' class="winner"' : ''}><td>${i + 1}</td><td>${s.name}</td><td>${s.score}</td></tr>`).join('');
+}
+
+function showFinished(game) {
+  document.getElementById('answerView').classList.remove('active');
+  document.getElementById('finishedView').classList.remove('hidden');
+  const scores = game.scores || {};
+  const players = game.players || {};
+  const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
+    .sort((a, b) => b.score - a.score);
+  document.getElementById('winner').textContent = `🥇 Winnaar: ${list[0]?.name || '-'}`;
+  document.getElementById('finalScoreBody').innerHTML = list.map((s, i) => `<tr${i === 0 ? ' class="winner"' : ''}><td>${i + 1}</td><td>${s.name}</td><td>${s.score}</td></tr>`).join('');
+}
+
+function selectCategory(id) {
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('selected', b.dataset.id === id));
+  selectedCategory = id; document.getElementById('startBtn').disabled = false;
+}
+
+document.getElementById('startBtn').onclick = async () => {
+  if (!selectedCategory) return;
+  await update(ref(db, 'games/' + gameId), {
+    state: 'question',
+    category: selectedCategory,
+    questionIndex: 0
+  });
+  // reset answered
+  const playersRef = ref(db, 'games/' + gameId + '/players');
+  const snap = await get(playersRef);
+  if (snap.exists()) {
+    const updates = {};
+    snap.forEach(child => {
+      updates['games/' + gameId + '/players/' + child.key + '/answered'] = false;
+      updates['games/' + gameId + '/players/' + child.key + '/answer'] = null;
+    });
+    await update(ref(db), updates);
+  }
+};
+
+document.getElementById('nextBtn').onclick = async () => {
+  const gameRef = ref(db, 'games/' + gameId);
+  const snap = await get(gameRef);
+  const game = snap.val();
+  if (!game) return;
+  const nextIndex = game.questionIndex + 1;
+  if (nextIndex >= QUESTIONS[game.category].length) {
+    await update(gameRef, { state: 'finished' });
+    return;
+  }
+  // reset answered
+  const playersRef = ref(db, 'games/' + gameId + '/players');
+  const playersSnap = await get(playersRef);
+  if (playersSnap.exists()) {
+    const updates = { state: 'question', questionIndex: nextIndex };
+    playersSnap.forEach(child => {
+      updates['players/' + child.key + '/answered'] = false;
+      updates['players/' + child.key + '/answer'] = null;
+    });
+    await update(gameRef, updates);
+  } else {
+    await update(gameRef, { state: 'question', questionIndex: nextIndex });
+  }
+};
+
+// Cleanup on unload
+window.addEventListener('beforeunload', () => unsubscribers.forEach(u => u()));
+
+// Start
+createGame();
+</script>
+</body>
+</html>

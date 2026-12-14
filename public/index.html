@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PubQuiz Nederland</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.container{text-align:center;max-width:500px}
+h1{font-size:2.5rem;margin-bottom:10px}
+.subtitle{color:#8b949e;margin-bottom:40px;font-size:1.1rem}
+.btn{display:block;width:100%;padding:18px;margin:12px 0;font-size:1.2rem;border:none;border-radius:10px;cursor:pointer;font-weight:600;text-decoration:none;transition:.2s}
+.btn-host{background:#238636;color:#fff}
+.btn-host:hover{background:#2ea043}
+.btn-player{background:#1f6feb;color:#fff}
+.btn-player:hover{background:#388bfd}
+.info{margin-top:30px;padding:20px;background:#161b22;border:1px solid #30363d;border-radius:10px;text-align:left;font-size:.9rem;color:#8b949e;line-height:1.6}
+.info strong{color:#e6edf3}
+.warning{background:#3d2e00;border-color:#ffd500;color:#ffd500;padding:15px;border-radius:8px;margin-bottom:20px;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎮 PubQuiz Nederland</h1>
+<p class="subtitle">5 categorieën × 5 vragen • Kahoot-stijl • Live scores</p>
+<div class="warning">
+⚠️ <strong>Firebase configureren:</strong> Bewerk <code>public/firebase-config.js</code> met jouw Firebase project config voordat je deployed.
+</div>
+<a href="/host.html" class="btn btn-host">🖥️ Host scherm (beamer/TV)</a>
+<a href="/player.html" class="btn btn-player">📱 Spelen op telefoon</a>
+<div class="info">
+<strong>Hoe het werkt:</strong><br>
+1. Open <em>Host scherm</em> op de grote scherm/beamer<br>
+2. Deel de 6-letterige code met spelers<br>
+3. Spelers open <em>Spelen op telefoon</em> en voeren code + naam in<br>
+4. Host kiest categorie en start het spel<br>
+5. Vragen zichtbaar op hooftscherm, antwoorden op telefoon<br>
+6. Live scores na elke vraag
+</div>
+</div>
+</body>
+</html>
