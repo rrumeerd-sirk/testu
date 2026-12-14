@@ -41,6 +41,7 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 .status{text-align:center;padding:10px;margin-bottom:10px;border-radius:8px;background:#161b22;border:1px solid #30363d}
 .status.connected{border-color:#238636;color:#3fb950}
 .status.disconnected{border-color:#da3633;color:#f85149}
+.waiting-info{text-align:center;color:#8b949e;margin-top:10px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -61,7 +62,7 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 <div class="progress"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
 <div class="q-text" id="qText"></div>
 <div class="options" id="options"></div>
-<div style="margin-top:16px;text-align:center;color:#8b949e" id="answerStatus"></div>
+<div class="waiting-info" id="answerStatus"></div>
 </div>
 <div id="answerView" class="answer-view">
 <h2>✅ Juist antwoord</h2>
@@ -135,6 +136,7 @@ function handleGameUpdate(game) {
     updateLobby(game);
   } else if (game.state === 'question') {
     showQuestion(game);
+    checkAllAnswered(game); // Auto-detect
   } else if (game.state === 'answer') {
     showAnswer(game);
   } else if (game.state === 'finished') {
@@ -165,7 +167,28 @@ function showQuestion(game) {
   document.getElementById('qText').textContent = q.q;
   document.getElementById('progressBar').style.width = `${((game.questionIndex + 1) / QUESTIONS[game.category].length) * 100}%`;
   document.getElementById('options').innerHTML = q.options.map((o, i) => `<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
-  document.getElementById('answerStatus').textContent = `Wachten op ${Object.keys(game.players || {}).length} spelers...`;
+  updateAnswerStatus(game);
+}
+
+function updateAnswerStatus(game) {
+  const players = game.players || {};
+  const total = Object.keys(players).length;
+  const answered = Object.values(players).filter(p => p.answered).length;
+  document.getElementById('answerStatus').textContent = `${answered}/${total} spelers geantwoord`;
+}
+
+function checkAllAnswered(game) {
+  const players = game.players || {};
+  const total = Object.keys(players).length;
+  const answered = Object.values(players).filter(p => p.answered).length;
+  
+  if (total > 0 && answered >= total) {
+    // All answered! Switch to answer state
+    const gameRef = ref(db, 'games/' + gameId);
+    update(gameRef, { state: 'answer' });
+  } else {
+    updateAnswerStatus(game);
+  }
 }
 
 function showAnswer(game) {
@@ -245,10 +268,7 @@ document.getElementById('nextBtn').onclick = async () => {
   }
 };
 
-// Cleanup on unload
 window.addEventListener('beforeunload', () => unsubscribers.forEach(u => u()));
-
-// Start
 createGame();
 </script>
 </body>
