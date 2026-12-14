@@ -26,7 +26,7 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 .q-header{display:flex;justify-content:space-between;margin-bottom:12px;color:#8b949e;font-size:.9rem}
 .q-text{font-size:1.25rem;font-weight:600;margin-bottom:16px;line-height:1.35;flex-shrink:0}
 .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
-.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#21262d;border:2px solid #30363d;border-radius:14px;color:#e6edf3;cursor:pointer;transition:.15s;min-height:80px;padding:16px;text-align:center;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#21262d;border:2px solid #30363d;border-radius:14px;color:#e6edf3;cursor:pointer;transition:.15s;min-height:80px;padding:16px;text-align:center;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 .opt-btn:active{transform:scale(.97)}
 .opt-btn.selected{background:#1f6feb;border-color:#58a6ff}
 .opt-btn.correct{background:#238636;border-color:#2ea043}
@@ -161,13 +161,24 @@ function showQuestion(game) {
   const container = document.getElementById('pOptions');
   container.innerHTML = currentQ.options.map((o,i)=>`<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
   
-  // Event delegation - single listener on container
-  container.onclick = (e) => {
+  // Use event delegation with both click and touchend for mobile
+  const handler = (e) => {
     const btn = e.target.closest('.opt-btn');
     if (btn && !answered) {
+      e.preventDefault();
       selectAnswer(parseInt(btn.dataset.idx));
     }
   };
+  
+  // Remove old listeners
+  container.removeEventListener('click', container._clickHandler);
+  container.removeEventListener('touchend', container._touchHandler);
+  
+  // Add new listeners
+  container._clickHandler = handler;
+  container._touchHandler = handler;
+  container.addEventListener('click', container._clickHandler);
+  container.addEventListener('touchend', container._touchHandler, { passive: false });
   
   document.getElementById('pqCategory').textContent = game.category;
   document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS[game.category].length}`;
