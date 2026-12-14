@@ -1,48 +1,48 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0,user-scalable=no">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0,user-scalable=no,viewport-fit=cover">
 <title>PubQuiz Speler</title>
 <script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
 <script type="module" src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
-body{background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;flex-direction:column}
-.screen{display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;flex:1}
+body{background:#0d1117;color:#e6edf3;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.screen{display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;padding-bottom:env(safe-area-inset-bottom,16px);flex:1;min-height:100dvh}
 .screen.active{display:flex}
-h1{font-size:1.8rem;margin-bottom:8px;text-align:center}
-h2{font-size:1.3rem;margin-bottom:20px;color:#8b949e;font-weight:400}
-.code-input{display:flex;gap:10px;margin-bottom:20px}
-.code-input input{width:60px;height:70px;font-size:2rem;text-align:center;background:#161b22;border:2px solid #30363d;border-radius:8px;color:#e6edf3;outline:none}
+h1{font-size:1.6rem;margin-bottom:6px;text-align:center}
+h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
+.code-input{display:flex;gap:8px;margin-bottom:16px}
+.code-input input{width:52px;height:64px;font-size:1.8rem;text-align:center;background:#161b22;border:2px solid #30363d;border-radius:10px;color:#e6edf3;outline:none}
 .code-input input:focus{border-color:#58a6ff}
-.name-input{width:100%;max-width:300px;padding:16px;font-size:1.1rem;background:#161b22;border:2px solid #30363d;border-radius:8px;color:#e6edf3;outline:none;margin-bottom:20px}
+.name-input{width:100%;max-width:320px;padding:14px;font-size:1.1rem;background:#161b22;border:2px solid #30363d;border-radius:10px;color:#e6edf3;outline:none;margin-bottom:16px}
 .name-input:focus{border-color:#58a6ff}
-.btn{width:100%;max-width:300px;padding:16px;font-size:1.1rem;border:none;border-radius:8px;cursor:pointer;font-weight:600;background:#238636;color:#fff}
+.btn{width:100%;max-width:320px;padding:16px;font-size:1.1rem;border:none;border-radius:10px;cursor:pointer;font-weight:600;background:#238636;color:#fff}
 .btn:disabled{background:#30363d;color:#8b949e;cursor:not-allowed}
 .waiting{text-align:center;color:#8b949e}
-.spinner{width:40px;height:40px;border:4px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;margin:20px auto}
+.spinner{width:36px;height:36px;border:3px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;margin:16px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
-.question-screen{padding:20px;max-width:500px;width:100%}
-.q-header{display:flex;justify-content:space-between;margin-bottom:16px;color:#8b949e}
-.q-text{font-size:1.4rem;font-weight:600;margin-bottom:24px;line-height:1.3}
-.options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.opt-btn{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:1.2rem;background:#21262d;border:2px solid #30363d;border-radius:12px;color:#e6edf3;cursor:pointer;transition:.2s}
-.opt-btn:active{transform:scale(.98)}
+.question-screen{padding:16px;padding-bottom:env(safe-area-inset-bottom,16px);max-width:100%;width:100%;flex:1;display:flex;flex-direction:column}
+.q-header{display:flex;justify-content:space-between;margin-bottom:12px;color:#8b949e;font-size:.9rem}
+.q-text{font-size:1.25rem;font-weight:600;margin-bottom:16px;line-height:1.35;flex-shrink:0}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
+.opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#21262d;border:2px solid #30363d;border-radius:14px;color:#e6edf3;cursor:pointer;transition:.15s;min-height:72px;padding:12px;text-align:center;line-height:1.3}
+.opt-btn:active{transform:scale(.97)}
 .opt-btn.selected{background:#1f6feb;border-color:#58a6ff}
 .opt-btn.correct{background:#238636;border-color:#2ea043}
 .opt-btn.incorrect{background:#da3633;border-color:#f85149}
-.answer-screen{padding:20px;text-align:center;max-width:500px;width:100%}
-.answer-result{font-size:3rem;margin:20px 0}
+.answer-screen{padding:16px;text-align:center;max-width:100%;width:100%}
+.answer-result{font-size:2.5rem;margin:16px 0}
 .answer-result.correct{color:#3fb950}
 .answer-result.incorrect{color:#f85149}
-.answer-info{font-size:1.1rem;color:#8b949e;margin-bottom:10px}
-.score-display{font-size:2rem;font-weight:700;color:#58a6ff;margin:20px 0}
-.final-screen{padding:20px;text-align:center;max-width:500px;width:100%}
-.trophy{font-size:5rem;margin-bottom:10px}
-.final-score{font-size:2.5rem;font-weight:700;color:#58a6ff;margin:10px 0}
-.rank{font-size:1.5rem;color:#8b949e}
+.answer-info{font-size:1rem;color:#8b949e;margin-bottom:10px}
+.score-display{font-size:1.8rem;font-weight:700;color:#58a6ff;margin:16px 0}
+.final-screen{padding:16px;text-align:center;max-width:100%;width:100%}
+.trophy{font-size:4rem;margin-bottom:8px}
+.final-score{font-size:2.2rem;font-weight:700;color:#58a6ff;margin:8px 0}
+.rank{font-size:1.3rem;color:#8b949e}
 .rank.first{color:#ffd500}
-.status{text-align:center;padding:10px;margin-bottom:20px;border-radius:8px;background:#161b22;border:1px solid #30363d;font-size:.9rem}
+.status{text-align:center;padding:10px;margin-bottom:16px;border-radius:8px;background:#161b22;border:1px solid #30363d;font-size:.85rem}
 .status.connected{border-color:#238636;color:#3fb950}
 .status.disconnected{border-color:#da3633;color:#f85149}
 </style>
@@ -116,20 +116,12 @@ document.getElementById('joinBtn').onclick = async () => {
   gameId = [...document.querySelectorAll('#codeInput input')].map(i=>i.value).join('');
   playerName = document.getElementById('nameInput').value.trim();
   
-  // Check if game exists
   const gameRef = ref(db, 'games/' + gameId);
   const snap = await get(gameRef);
-  if (!snap.exists()) {
-    alert('Spel niet gevonden');
-    return;
-  }
+  if (!snap.exists()) { alert('Spel niet gevonden'); return; }
   const game = snap.val();
-  if (game.state !== 'lobby') {
-    alert('Spel is al gestart');
-    return;
-  }
+  if (game.state !== 'lobby') { alert('Spel is al gestart'); return; }
   
-  // Create player
   const playerRef = push(ref(db, 'games/' + gameId + '/players'));
   playerId = playerRef.key;
   await set(playerRef, { id: playerId, name: playerName, score: 0 });
@@ -180,7 +172,6 @@ async function selectAnswer(idx) {
   
   const isCorrect = idx === currentQ.answer;
   const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
-  // Fix: use set for the whole object or update with proper path
   await update(playerRef, { answered: true, answer: idx });
   
   if (isCorrect) {
