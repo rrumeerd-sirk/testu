@@ -45,6 +45,7 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 .status{text-align:center;padding:10px;margin-bottom:16px;border-radius:8px;background:#161b22;border:1px solid #30363d;font-size:.85rem}
 .status.connected{border-color:#238636;color:#3fb950}
 .status.disconnected{border-color:#da3633;color:#f85149}
+.debug{position:fixed;bottom:0;left:0;right:0;background:rgba(0,0,0,.9);color:#0f0;font-size:10px;padding:8px;max-height:100px;overflow:auto;z-index:9999;font-family:monospace}
 </style>
 </head>
 <body>
@@ -77,10 +78,18 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 <div class="final-score" id="finalScore">0</div>
 <div class="rank" id="finalRank"></div>
 </div>
+<div class="debug" id="debug"></div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, set, push, onValue, off, update, remove, get, child } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 import { firebaseConfig, CATEGORIES, QUESTIONS } from './firebase-config.js';
+
+function log(msg) {
+  const d = document.getElementById('debug');
+  d.textContent += '\n' + new Date().toLocaleTimeString() + ' ' + msg;
+  d.scrollTop = d.scrollHeight;
+  console.log(msg);
+}
 
 if (firebaseConfig.apiKey === "YOUR_API_KEY") {
   document.getElementById('status').textContent = '⚠️ Configureer firebase-config.js met jouw Firebase config!';
@@ -89,6 +98,7 @@ if (firebaseConfig.apiKey === "YOUR_API_KEY") {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+log('Firebase initialized');
 
 let gameId = null, playerId = null, playerName = null, unsub = null, currentQ = null, answered = false;
 
@@ -110,20 +120,24 @@ function setStatus(msg, connected) {
 function showScreen(id) { 
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); 
   document.getElementById(id).classList.add('active'); 
+  log('Screen: ' + id);
 }
 
 document.getElementById('joinBtn').onclick = async () => {
   gameId = [...document.querySelectorAll('#codeInput input')].map(i=>i.value).join('');
   playerName = document.getElementById('nameInput').value.trim();
+  log('Join: gameId=' + gameId + ' playerName=' + playerName);
   
   const gameRef = ref(db, 'games/' + gameId);
   const snap = await get(gameRef);
   if (!snap.exists()) { alert('Spel niet gevonden'); return; }
   const game = snap.val();
+  log('Game state: ' + game.state);
   if (game.state !== 'lobby') { alert('Spel is al gestart'); return; }
   
   const playerRef = push(ref(db, 'games/' + gameId + '/players'));
   playerId = playerRef.key;
+  log('Player created: ' + playerId);
   await set(playerRef, { id: playerId, name: playerName, score: 0 });
   await set(ref(db, 'games/' + gameId + '/scores/' + playerId), 0);
   
@@ -136,6 +150,7 @@ function listenGame() {
   unsub = onValue(gameRef, snap => {
     const game = snap.val();
     if (!game) return;
+    log('Game update: state=' + game.state + ' qIdx=' + game.questionIndex);
     handleGameUpdate(game);
   });
 }
@@ -157,24 +172,23 @@ function handleGameUpdate(game) {
 function showQuestion(game) {
   currentQ = QUESTIONS[game.category][game.questionIndex];
   answered = false;
+  log('Show question: ' + currentQ.q.substring(0,30) + '...');
   
   const container = document.getElementById('pOptions');
   container.innerHTML = currentQ.options.map((o,i)=>`<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
   
-  // Use event delegation with both click and touchend for mobile
   const handler = (e) => {
     const btn = e.target.closest('.opt-btn');
     if (btn && !answered) {
       e.preventDefault();
+      log('Button clicked: idx=' + btn.dataset.idx);
       selectAnswer(parseInt(btn.dataset.idx));
     }
   };
   
-  // Remove old listeners
   container.removeEventListener('click', container._clickHandler);
   container.removeEventListener('touchend', container._touchHandler);
   
-  // Add new listeners
   container._clickHandler = handler;
   container._touchHandler = handler;
   container.addEventListener('click', container._clickHandler);
@@ -187,25 +201,39 @@ function showQuestion(game) {
 }
 
 async function selectAnswer(idx) {
-  if(answered) return; 
+  if(answered) { log('Already answered, ignoring'); return; }
   answered = true;
+  log('selectAnswer: ' + idx);
   
   const btns = document.querySelectorAll('#pOptions .opt-btn');
   btns.forEach((b,i)=>{b.classList.toggle('selected',i===idx);b.style.pointerEvents='none';});
   
   const isCorrect = idx === currentQ.answer;
-  const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
-  await update(playerRef, { answered: true, answer: idx });
+  log('isCorrect: ' + isCorrect);
   
-  if (isCorrect) {
-    const scoreRef = ref(db, 'games/' + gameId + '/scores/' + playerId);
-    const snap = await get(scoreRef);
-    const newScore = (snap.val() || 0) + 100;
-    await set(scoreRef, newScore);
+  try {
+    const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
+    log('Updating player...');
+    await update(playerRef, { answered: true, answer: idx });
+    log('Player updated');
+    
+    if (isCorrect) {
+      const scoreRef = ref(db, 'games/' + gameId + '/scores/' + playerId);
+      const snap = await get(scoreRef);
+      const newScore = (snap.val() || 0) + 100;
+      await set(scoreRef, newScore);
+      log('Score updated: ' + newScore);
+    }
+    log('selectAnswer complete');
+  } catch (err) {
+    log('ERROR: ' + err.message);
+    answered = false; // Allow retry
+    btns.forEach(b=>{b.style.pointerEvents='auto';b.classList.remove('selected');});
   }
 }
 
 function showAnswer(game) {
+  log('showAnswer');
   const players = game.players || {};
   const myPlayer = players[playerId];
   const myAnswer = myPlayer?.answer;
@@ -224,6 +252,7 @@ function showAnswer(game) {
 }
 
 function showFinished(game) {
+  log('showFinished');
   const scores = game.scores || {};
   const players = game.players || {};
   const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
