@@ -60,7 +60,6 @@ h2{font-size:1.4rem;margin-bottom:28px;color:#8b949e;font-weight:400}
 .opt-btn.selected{background:#1f6feb}
 .opt-btn.correct{background:#238636}
 .opt-btn.incorrect{background:#da3633}
-/* Internal grid lines only */
 .opt-btn:nth-child(1){border-right:2px solid #30363d;border-bottom:2px solid #30363d}
 .opt-btn:nth-child(2){border-left:2px solid #30363d;border-bottom:2px solid #30363d}
 .opt-btn:nth-child(3){border-right:2px solid #30363d;border-top:2px solid #30363d}
@@ -80,7 +79,6 @@ h2{font-size:1.4rem;margin-bottom:28px;color:#8b949e;font-weight:400}
 .status{text-align:center;padding:14px;margin-bottom:24px;border-radius:12px;background:#161b22;border:1px solid #30363d;font-size:1.05rem}
 .status.connected{border-color:#238636;color:#3fb950}
 .status.disconnected{border-color:#da3633;color:#f85149}
-.debug{position:fixed;bottom:0;left:0;right:0;background:rgba(0,0,0,.9);color:#0f0;font-size:10px;padding:8px;max-height:100px;overflow:auto;z-index:9999;font-family:monospace}
 </style>
 </head>
 <body>
@@ -113,7 +111,6 @@ h2{font-size:1.4rem;margin-bottom:28px;color:#8b949e;font-weight:400}
 <div class="final-rank" id="finalRank">0</div>
 <div class="final-rank-sub" id="finalRankSub">van 0 spelers</div>
 </div>
-<div class="debug" id="debug"></div>
 <audio id="audioLobby" src="lobby.mp3" loop preload="auto"></audio>
 <audio id="audioGame" src="game.mp3" loop preload="auto"></audio>
 <audio id="audioEnd" src="end.mp3" preload="auto"></audio>
@@ -122,13 +119,6 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebas
 import { getDatabase, ref, set, push, onValue, off, update, remove, get, child } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
 
-function log(msg) {
-  const d = document.getElementById('debug');
-  d.textContent += '\n' + new Date().toLocaleTimeString() + ' ' + msg;
-  d.scrollTop = d.scrollHeight;
-  console.log(msg);
-}
-
 if (firebaseConfig.apiKey === "YOUR_API_KEY") {
   document.getElementById('status').textContent = '⚠️ Configureer firebase-config.js met jouw Firebase config!';
   document.getElementById('status').className = 'status disconnected';
@@ -136,7 +126,6 @@ if (firebaseConfig.apiKey === "YOUR_API_KEY") {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
-log('Firebase initialized');
 
 let gameId = null, playerId = null, playerName = null, unsub = null, currentQ = null, answered = false;
 
@@ -144,7 +133,7 @@ const audioLobby = document.getElementById('audioLobby');
 const audioGame = document.getElementById('audioGame');
 const audioEnd = document.getElementById('audioEnd');
 
-function playAudio(audio) { audio.currentTime = 0; audio.play().catch(e => log('Audio play blocked: ' + e.message)); }
+function playAudio(audio) { audio.currentTime = 0; audio.play().catch(e => {}); }
 function stopAudio(audio) { audio.pause(); audio.currentTime = 0; }
 
 for(let i=0;i<6;i++){
@@ -165,24 +154,20 @@ function setStatus(msg, connected) {
 function showScreen(id) { 
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); 
   document.getElementById(id).classList.add('active'); 
-  log('Screen: ' + id);
 }
 
 document.getElementById('joinBtn').onclick = async () => {
   gameId = [...document.querySelectorAll('#codeInput input')].map(i=>i.value).join('');
   playerName = document.getElementById('nameInput').value.trim();
-  log('Join: gameId=' + gameId + ' playerName=' + playerName);
   
   const gameRef = ref(db, 'games/' + gameId);
   const snap = await get(gameRef);
   if (!snap.exists()) { alert('Spel niet gevonden'); return; }
   const game = snap.val();
-  log('Game state: ' + game.state);
   if (game.state !== 'lobby') { alert('Spel is al gestart'); return; }
   
   const playerRef = push(ref(db, 'games/' + gameId + '/players'));
   playerId = playerRef.key;
-  log('Player created: ' + playerId);
   await set(playerRef, { id: playerId, name: playerName, score: 0 });
   await set(ref(db, 'games/' + gameId + '/scores/' + playerId), 0);
   
@@ -195,7 +180,6 @@ function listenGame() {
   unsub = onValue(gameRef, snap => {
     const game = snap.val();
     if (!game) return;
-    log('Game update: state=' + game.state + ' qIdx=' + game.questionIndex);
     handleGameUpdate(game);
   });
 }
@@ -220,7 +204,6 @@ function handleGameUpdate(game) {
 function showQuestion(game) {
   currentQ = game.questions[game.questionIndex];
   answered = false;
-  log('Show question: ' + currentQ.q.substring(0,30) + '...');
   
   const container = document.getElementById('pOptions');
   container.innerHTML = currentQ.options.map((o,i)=>`<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
@@ -229,7 +212,6 @@ function showQuestion(game) {
     const btn = e.target.closest('.opt-btn');
     if (btn && !answered) {
       e.preventDefault();
-      log('Button clicked: idx=' + btn.dataset.idx);
       selectAnswer(parseInt(btn.dataset.idx));
     }
   };
@@ -247,38 +229,30 @@ function showQuestion(game) {
 }
 
 async function selectAnswer(idx) {
-  if(answered) { log('Already answered, ignoring'); return; }
+  if(answered) return; 
   answered = true;
-  log('selectAnswer: ' + idx);
   
   const btns = document.querySelectorAll('#pOptions .opt-btn');
   btns.forEach((b,i)=>{b.classList.toggle('selected',i===idx);b.style.pointerEvents='none';});
   
   const isCorrect = idx === currentQ.answer;
-  log('isCorrect: ' + isCorrect);
   
   try {
     const playerRef = ref(db, 'games/' + gameId + '/players/' + playerId);
-    log('Updating player...');
     await update(playerRef, { answered: true, answer: idx });
-    log('Player updated');
     if (isCorrect) {
       const scoreRef = ref(db, 'games/' + gameId + '/scores/' + playerId);
       const snap = await get(scoreRef);
       const newScore = (snap.val() || 0) + 100;
       await set(scoreRef, newScore);
-      log('Score updated: ' + newScore);
     }
-    log('selectAnswer complete');
   } catch (err) {
-    log('ERROR: ' + err.message);
     answered = false;
     btns.forEach(b=>{b.style.pointerEvents='auto';b.classList.remove('selected');});
   }
 }
 
 function showAnswer(game) {
-  log('showAnswer');
   const players = game.players || {};
   const myPlayer = players[playerId];
   const myAnswer = myPlayer?.answer;
@@ -295,7 +269,6 @@ function showAnswer(game) {
 }
 
 function showFinished(game) {
-  log('showFinished');
   const scores = game.scores || {};
   const players = game.players || {};
   const list = Object.entries(players).map(([id, p]) => ({ name: p.name, score: scores[id] || 0 }))
@@ -309,11 +282,6 @@ function showFinished(game) {
   document.getElementById('finalTitle').textContent = rank===1?'🎉 GEWONNEN!':'Spel afgelopen!';
   document.getElementById('finalTitle').className = 'final-title ' + (rank===1?'winner':'');
   showScreen('finalScreen');
-}
-
-function ordinal(n) {
-  const s = ['ste','de','de','de','de','de','de','ste','ste','de'];
-  return n + (s[n%10] || 'de');
 }
 
 window.addEventListener('beforeunload', () => { 
