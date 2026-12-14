@@ -24,7 +24,7 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 @keyframes spin{to{transform:rotate(360deg)}}
 .question-screen{padding:16px;padding-bottom:env(safe-area-inset-bottom,16px);max-width:100%;width:100%;flex:1;display:flex;flex-direction:column}
 .q-header{display:flex;justify-content:space-between;margin-bottom:12px;color:#8b949e;font-size:.9rem}
-.q-text{display:none} /* VERBORGEN: vraag alleen op host scherm */
+.q-text{display:none} /* Vraag alleen op host scherm */
 .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
 .opt-btn{display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#21262d;border:2px solid #30363d;border-radius:14px;color:#e6edf3;cursor:pointer;transition:.15s;min-height:80px;padding:16px;text-align:center;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 .opt-btn:active{transform:scale(.97)}
@@ -85,7 +85,7 @@ h2{font-size:1.2rem;margin-bottom:16px;color:#8b949e;font-weight:400}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, set, push, onValue, off, update, remove, get, child } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-import { firebaseConfig, CATEGORIES, QUESTIONS } from './firebase-config.js';
+import { firebaseConfig } from './firebase-config.js';
 
 function log(msg) {
   const d = document.getElementById('debug');
@@ -109,10 +109,7 @@ const audioLobby = document.getElementById('audioLobby');
 const audioGame = document.getElementById('audioGame');
 const audioEnd = document.getElementById('audioEnd');
 
-function playAudio(audio) {
-  audio.currentTime = 0;
-  audio.play().catch(e => log('Audio play blocked: ' + e.message));
-}
+function playAudio(audio) { audio.currentTime = 0; audio.play().catch(e => log('Audio play blocked: ' + e.message)); }
 function stopAudio(audio) { audio.pause(); audio.currentTime = 0; }
 
 for(let i=0;i<6;i++){
@@ -186,7 +183,8 @@ function handleGameUpdate(game) {
 }
 
 function showQuestion(game) {
-  currentQ = QUESTIONS.nederland[game.questionIndex];
+  // READ FROM FIREBASE (same shuffled order as host)
+  currentQ = game.questions[game.questionIndex];
   answered = false;
   log('Show question: ' + currentQ.q.substring(0,30) + '...');
   
@@ -210,9 +208,8 @@ function showQuestion(game) {
   container.addEventListener('touchend', container._touchHandler, { passive: false });
   
   document.getElementById('pqCategory').textContent = 'Nederland';
-  document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${QUESTIONS.nederland.length}`;
-  // VRAAG TEKST NIET TONEN OP SPELER SCHERM (alleen op host)
-  // document.getElementById('pqText').textContent = currentQ.q;
+  document.getElementById('pqNumber').textContent = `Vraag ${game.questionIndex + 1}/${game.questions.length}`;
+  // Vraag tekst NIET tonen op speler scherm (Kahoot style)
   showScreen('questionScreen');
 }
 

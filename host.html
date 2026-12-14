@@ -76,7 +76,6 @@ h1{font-size:2rem;margin-bottom:10px;text-align:center}
 </div>
 </div>
 
-<!-- Audio elements -->
 <audio id="audioLobby" src="lobby.mp3" loop preload="auto"></audio>
 <audio id="audioGame" src="game.mp3" loop preload="auto"></audio>
 <audio id="audioEnd" src="end.mp3" preload="auto"></audio>
@@ -95,16 +94,12 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
 let gameId = null, selectedCategory = null, unsubscribers = [];
-let shuffledQuestions = [];
 
 const audioLobby = document.getElementById('audioLobby');
 const audioGame = document.getElementById('audioGame');
 const audioEnd = document.getElementById('audioEnd');
 
-function playAudio(audio) {
-  audio.currentTime = 0;
-  audio.play().catch(e => console.log('Audio play blocked:', e));
-}
+function playAudio(audio) { audio.currentTime = 0; audio.play().catch(e => console.log('Audio play blocked:', e)); }
 function stopAudio(audio) { audio.pause(); audio.currentTime = 0; }
 
 function setStatus(msg, connected) {
@@ -124,7 +119,9 @@ function shuffleArray(arr) {
 async function createGame() {
   const id = Math.random().toString(36).substring(2, 8).toUpperCase();
   gameId = id;
-  shuffledQuestions = shuffleArray(QUESTIONS.nederland);
+  
+  // SHUFFLE ONCE AND STORE IN FIREBASE - both host & players read this
+  const shuffledQuestions = shuffleArray(QUESTIONS.nederland);
   
   const gameRef = ref(db, 'games/' + id);
   await set(gameRef, {
@@ -132,6 +129,7 @@ async function createGame() {
     host: true,
     category: 'nederland',
     questionIndex: 0,
+    questions: shuffledQuestions,  // ← STORED IN FIREBASE
     players: {},
     scores: {},
     createdAt: Date.now()
@@ -140,8 +138,6 @@ async function createGame() {
   document.getElementById('lobby').classList.remove('hidden');
   listenGame(id);
   setStatus('🟢 Verbonden - Spelcode: ' + id, true);
-  
-  // Play lobby music
   playAudio(audioLobby);
 }
 
@@ -186,15 +182,15 @@ function showQuestion(game) {
   document.getElementById('questionView').classList.add('active');
   document.getElementById('answerView').classList.remove('active');
   
-  const q = shuffledQuestions[game.questionIndex];
+  // READ FROM FIREBASE (same as players)
+  const q = game.questions[game.questionIndex];
   document.getElementById('qCategory').textContent = 'Nederland';
-  document.getElementById('qNumber').textContent = `Vraag ${game.questionIndex + 1}/${shuffledQuestions.length}`;
+  document.getElementById('qNumber').textContent = `Vraag ${game.questionIndex + 1}/${game.questions.length}`;
   document.getElementById('qText').textContent = q.q;
-  document.getElementById('progressBar').style.width = `${((game.questionIndex + 1) / shuffledQuestions.length) * 100}%`;
+  document.getElementById('progressBar').style.width = `${((game.questionIndex + 1) / game.questions.length) * 100}%`;
   document.getElementById('options').innerHTML = q.options.map((o, i) => `<button class="opt-btn" data-idx="${i}">${o}</button>`).join('');
   updateAnswerStatus(game);
   
-  // Switch music: lobby -> game
   stopAudio(audioLobby);
   playAudio(audioGame);
 }
@@ -210,7 +206,6 @@ function checkAllAnswered(game) {
   const players = game.players || {};
   const total = Object.keys(players).length;
   const answered = Object.values(players).filter(p => p.answered).length;
-  
   if (total > 0 && answered >= total) {
     const gameRef = ref(db, 'games/' + gameId);
     update(gameRef, { state: 'answer' });
@@ -222,7 +217,7 @@ function checkAllAnswered(game) {
 function showAnswer(game) {
   document.getElementById('questionView').classList.remove('active');
   document.getElementById('answerView').classList.add('active');
-  const q = shuffledQuestions[game.questionIndex];
+  const q = game.questions[game.questionIndex];
   document.getElementById('correctAnswer').textContent = q.options[q.answer];
   document.querySelectorAll('#options .opt-btn').forEach((b, i) => {
     b.classList.add(i === q.answer ? 'correct' : 'incorrect');
@@ -244,20 +239,13 @@ function showFinished(game) {
     .sort((a, b) => b.score - a.score);
   document.getElementById('winner').textContent = `🥇 Winnaar: ${list[0]?.name || '-'}`;
   document.getElementById('finalScoreBody').innerHTML = list.map((s, i) => `<tr${i === 0 ? ' class="winner"' : ''}><td>${i + 1}</td><td>${s.name}</td><td>${s.score}</td></tr>`).join('');
-  
-  // Switch music: game -> end
   stopAudio(audioGame);
   stopAudio(audioLobby);
   playAudio(audioEnd);
 }
 
 document.getElementById('startBtn').onclick = async () => {
-  await update(ref(db, 'games/' + gameId), {
-    state: 'question',
-    category: 'nederland',
-    questionIndex: 0
-  });
-  // reset answered
+  await update(ref(db, 'games/' + gameId), { state: 'question', category: 'nederland', questionIndex: 0 });
   const playersRef = ref(db, 'games/' + gameId + '/players');
   const snap = await get(playersRef);
   if (snap.exists()) {
@@ -276,11 +264,10 @@ document.getElementById('nextBtn').onclick = async () => {
   const game = snap.val();
   if (!game) return;
   const nextIndex = game.questionIndex + 1;
-  if (nextIndex >= shuffledQuestions.length) {
+  if (nextIndex >= game.questions.length) {
     await update(gameRef, { state: 'finished' });
     return;
   }
-  // reset answered
   const playersRef = ref(db, 'games/' + gameId + '/players');
   const playersSnap = await get(playersRef);
   if (playersSnap.exists()) {
@@ -297,9 +284,7 @@ document.getElementById('nextBtn').onclick = async () => {
 
 window.addEventListener('beforeunload', () => {
   unsubscribers.forEach(u => u());
-  stopAudio(audioLobby);
-  stopAudio(audioGame);
-  stopAudio(audioEnd);
+  stopAudio(audioLobby); stopAudio(audioGame); stopAudio(audioEnd);
 });
 
 createGame();
